@@ -1,3 +1,7 @@
+# Rooted Task Management App
+Designed for neurodivergent folks, Rooted helps users manage daily tasks while reducing cognitive load. The app provides cute in-app incentives stylized as a virtual plant collection.
+
+
 # Instructions for Grader
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).To create this app, I followed the tutorial here: https://docs.expo.dev/tutorial/create-your-first-app/. In this README, I will describe the commands for installing packages and running the app as a website locally. These instructions are for Mac OSX. I used Visual Studio Code. 
