@@ -15,6 +15,7 @@ import { router, Stack, useFocusEffect, useLocalSearchParams, useNavigation } fr
 import { useSQLiteContext } from 'expo-sqlite';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Colors, FontSizes, Spacing } from '../styles/theme';
+import { useTaskFilter } from '../components/TaskFilterContext';
 
 type Category = {
   id: number;
@@ -43,6 +44,7 @@ type SavedTask = {
 
 export default function NewTaskScreen() {
   const db = useSQLiteContext();
+  const { setTaskFilter, expandCategory } = useTaskFilter();
   // categoryId: opened from a category's + button, so pre-select it
   // taskId: opened by tapping a task, so this screen edits that task
   // backTitle: label for the back button (the page we came from)
@@ -280,6 +282,10 @@ export default function NewTaskScreen() {
           }
         }
       });
+      expandCategory(selectedCategoryId);
+      if (!isEditing && !isPriority) {
+        setTaskFilter('all');
+      }
       if ((isEditing || presetCategoryId !== null) && router.canGoBack()) {
         // Go back to the page we came from so the change shows up there
         router.back();

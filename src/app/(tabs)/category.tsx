@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,} from 'react-native';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -42,10 +42,11 @@ export default function CategoryScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // New category modal state
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
+  const [editingCategory, setEditingCategory] = useState<CategorySummary | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
   const columns = getColumnCount(width);
@@ -53,10 +54,18 @@ export default function CategoryScreen() {
   const cardWidth = (availableWidth - Spacing.md * (columns - 1)) / columns;
 
   const openModal = useCallback(() => {
+    setEditingCategory(null);
     setNewCategoryName('');
     setModalError(null);
     setIsModalVisible(true);
   }, []);
+
+  function openEditModal(category: CategorySummary) {
+    setEditingCategory(category);
+    setNewCategoryName(category.name);
+    setModalError(null);
+    setIsModalVisible(true);
+  }
 
   // Put a "+" button in the top header bar, next to the "Category" title
   useLayoutEffect(() => {
@@ -122,31 +131,40 @@ export default function CategoryScreen() {
     }, [loadCategories])
   );
 
-  async function addCategory() {
+  async function saveCategory() {
+    if (savingRef.current) return;
     const name = newCategoryName.trim();
     if (!name) {
       setModalError('Enter a category name first.');
       return;
     }
 
+    savingRef.current = true;
     setIsSaving(true);
     setModalError(null);
     try {
-      const result = await db.runAsync(
-        'INSERT OR IGNORE INTO Category (name) VALUES (?)',
-        name
-      );
+      const result = editingCategory
+        ? await db.runAsync('UPDATE OR IGNORE Category SET name = ? WHERE id = ?', name, editingCategory.id)
+        : await db.runAsync('INSERT OR IGNORE INTO Category (name) VALUES (?)', name);
       if (result.changes === 0) {
-        setModalError('A category with that name already exists.');
+        const duplicate = await db.getFirstAsync<{ id: number }>(
+          'SELECT id FROM Category WHERE name = ?',
+          name
+        );
+        setModalError(duplicate
+          ? 'A category with that name already exists.'
+          : 'This category no longer exists. Refresh and try again.');
         return;
       }
       setIsModalVisible(false);
       setNewCategoryName('');
+      setEditingCategory(null);
       await loadCategories();
     } catch (saveError) {
       console.error('Unable to save category:', saveError);
       setModalError('The category could not be saved. Please try again.');
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   }
@@ -155,6 +173,7 @@ export default function CategoryScreen() {
     if (isSaving) return;
     setIsModalVisible(false);
     setNewCategoryName('');
+    setEditingCategory(null);
     setModalError(null);
   }
 
@@ -167,7 +186,7 @@ export default function CategoryScreen() {
         }
       >
         <Text style={styles.description}>
-          Choose a category to see its tasks.
+          Choose a category to see its tasks. Press and hold a category to edit it.
         </Text>
 
         {isLoading && categories.length === 0 ? (
@@ -190,33 +209,42 @@ export default function CategoryScreen() {
         ) : (
           <View style={styles.grid}>
             {categories.map((category) => (
-              <Pressable
-                accessibilityLabel={`${category.name}, ${formatCount(category.taskCount)}`}
-                accessibilityRole="button"
+              <View
                 key={category.id}
-                onPress={() =>
-                  router.push({
-                    pathname: '/category/[id]',
-                    params: { id: String(category.id), name: category.name },
-                  })
-                }
-                style={({ pressed }) => [
-                  styles.card,
-                  styles.gridCard,
-                  { width: cardWidth },
-                  pressed && styles.pressed,
-                ]}
+                style={[styles.card, styles.gridCard, styles.editableCard, { width: cardWidth }]}
               >
-                <View style={styles.cardHeader}>
-                  <Text numberOfLines={2} style={styles.cardTitle}>
-                    {category.name}
-                  </Text>
-                  <Text style={styles.cardDescription}>
-                    {formatCount(category.taskCount)}
-                  </Text>
-                </View>
-                <TaskPreviewList tasks={previews[category.id] ?? []} />
-              </Pressable>
+                <Pressable
+                  accessibilityLabel={`${category.name}, ${formatCount(category.taskCount)}`}
+                  accessibilityHint="Press and hold to edit the category."
+                  accessibilityRole="button"
+                  onLongPress={() => openEditModal(category)}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/category/[id]',
+                      params: { id: String(category.id), name: category.name },
+                    })
+                  }
+                  style={({ pressed }) => [styles.categoryContent, pressed && styles.pressed]}
+                >
+                  <View style={[styles.cardHeader, styles.editableCardHeader]}>
+                    <Text numberOfLines={2} style={styles.cardTitle}>
+                      {category.name}
+                    </Text>
+                    <Text style={styles.cardDescription}>
+                      {formatCount(category.taskCount)}
+                    </Text>
+                  </View>
+                  <TaskPreviewList tasks={previews[category.id] ?? []} />
+                </Pressable>
+                <Pressable
+                  accessibilityLabel={`Edit ${category.name} category`}
+                  accessibilityRole="button"
+                  onPress={() => openEditModal(category)}
+                  style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
+                >
+                  <MaterialCommunityIcons name="pencil-outline" size={IconSizes.medium} color={Colors.primary} />
+                </Pressable>
+              </View>
             ))}
             {/* Automatic category: always last, holds every completed task */}
             <Pressable
@@ -256,13 +284,13 @@ export default function CategoryScreen() {
       >
         <View style={GlobalStyles.modalBackdrop}>
           <View style={GlobalStyles.modalCard}>
-            <Text style={styles.heading}>New category</Text>
+            <Text style={styles.heading}>{editingCategory ? 'Edit category' : 'New category'}</Text>
             <TextInput
-              accessibilityLabel="New category name"
+              accessibilityLabel={editingCategory ? 'Edit category name' : 'New category name'}
               autoFocus
               editable={!isSaving}
               onChangeText={setNewCategoryName}
-              onSubmitEditing={addCategory}
+              onSubmitEditing={saveCategory}
               placeholder="Category name"
               placeholderTextColor={Colors.textSecondary}
               returnKeyType="done"
@@ -289,7 +317,7 @@ export default function CategoryScreen() {
               <Pressable
                 accessibilityRole="button"
                 disabled={isSaving}
-                onPress={addCategory}
+                onPress={saveCategory}
                 style={({ pressed }) => [
                   GlobalStyles.submitButton,
                   styles.addButton,
@@ -297,7 +325,7 @@ export default function CategoryScreen() {
                 ]}
               >
                 <Text style={GlobalStyles.submitLabel}>
-                  {isSaving ? 'Adding...' : 'Add'}
+                  {isSaving ? 'Saving...' : editingCategory ? 'Save' : 'Add'}
                 </Text>
               </Pressable>
             </View>
@@ -404,6 +432,26 @@ const styles = StyleSheet.create({
   },
   cardHeader: {
     gap: Spacing.xs,
+  },
+  categoryContent: {
+    flex: 1,
+    gap: Spacing.sm,
+    padding: Spacing.md,
+  },
+  editableCard: {
+    padding: 0,
+  },
+  editableCardHeader: {
+    paddingRight: 44,
+  },
+  editButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    minWidth: 44,
+    position: 'absolute',
+    right: Spacing.sm,
+    top: Spacing.sm,
   },
   previewList: {
     borderTopColor: Colors.border,

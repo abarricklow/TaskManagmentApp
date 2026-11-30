@@ -16,7 +16,8 @@ export async function initializeDatabase(db: SQLiteDatabase) {
     );
 
     INSERT OR IGNORE INTO Category (name)
-    VALUES ('Personal'), ('Work'), ('School'), ('Other');
+    SELECT column1 FROM (VALUES ('Personal'), ('Work'), ('School'), ('Other'))
+    WHERE NOT EXISTS (SELECT 1 FROM Category);
 
     CREATE TABLE IF NOT EXISTS Tasks (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -24,6 +25,7 @@ export async function initializeDatabase(db: SQLiteDatabase) {
       category_id INTEGER,
       due_date TEXT,
       completed INTEGER NOT NULL DEFAULT 0,
+      completion_order INTEGER,
       priority INTEGER NOT NULL DEFAULT 0,
       FOREIGN KEY (category_id)
         REFERENCES Category(id)
@@ -43,6 +45,13 @@ export async function initializeDatabase(db: SQLiteDatabase) {
     );
 
     CREATE INDEX IF NOT EXISTS idx_subtasks_task_id ON Subtasks (task_id);
+
+    CREATE TABLE IF NOT EXISTS JournalEntries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      category TEXT NOT NULL,
+      entry_text TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
 
     CREATE TABLE IF NOT EXISTS Plants (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,6 +90,9 @@ export async function initializeDatabase(db: SQLiteDatabase) {
         await db.execAsync(
           'ALTER TABLE Tasks ADD COLUMN priority INTEGER NOT NULL DEFAULT 0'
         );
+    }
+    if (!taskColumns.some((column) => column.name === 'completion_order')) {
+        await db.execAsync('ALTER TABLE Tasks ADD COLUMN completion_order INTEGER');
     }
 
     console.log('Database initialized successfully');

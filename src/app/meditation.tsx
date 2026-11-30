@@ -9,11 +9,14 @@ import {
 } from 'expo-audio';
 import type { AudioSource } from 'expo-audio';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import GrowthSuccess from '../components/GrowthSuccess';
+import { useActivityGrowth } from '../components/useActivityGrowth';
 import {
   BorderWidths,
   Colors,
   FontSizes,
   FontWeights,
+  GlobalStyles,
   IconSizes,
   Opacity,
   Radius,
@@ -87,19 +90,20 @@ export default function MeditationScreen() {
   const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
   const [barWidth, setBarWidth] = useState(0);
+  const { complete, dismiss, error, isSaving, successGrowth } = useActivityGrowth();
 
   // Play even when the phone is on silent (iOS)
   useEffect(() => {
     void setAudioModeAsync({ playsInSilentMode: true });
   }, []);
 
-  // When a track ends, go back to the start so Play restarts it
   useEffect(() => {
-    if (status.didJustFinish) {
+    if (selected && status.didJustFinish) {
       player.pause();
       void player.seekTo(0);
+      void complete();
     }
-  }, [status.didJustFinish, player]);
+  }, [status.didJustFinish, player, selected, complete]);
 
   function chooseMeditation(meditation: Meditation) {
     if (selected?.id === meditation.id) {
@@ -138,9 +142,13 @@ export default function MeditationScreen() {
   const progress = status.duration ? status.currentTime / status.duration : 0;
   const isLoading = selected !== null && !status.isLoaded;
 
+  if (successGrowth !== null) {
+    return <GrowthSuccess growth={successGrowth} onDone={dismiss} />;
+  }
+
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: 'Meditation', headerBackTitle: 'Wellness' }} />
+      <Stack.Screen options={{ title: 'Meditation', headerBackTitle: 'Wellness', headerShown: true }} />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.heading}>Guided meditations</Text>
         <Text style={styles.description}>Choose a session and press play.</Text>
@@ -155,6 +163,7 @@ export default function MeditationScreen() {
                 accessibilityLabel={`${meditation.title}, ${meditation.length}`}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}
+                disabled={isSaving || !!error}
                 key={meditation.id}
                 onPress={() => chooseMeditation(meditation)}
                 style={({ pressed }) => [
@@ -184,6 +193,15 @@ export default function MeditationScreen() {
             );
           })}
         </View>
+        {error && (
+          <View style={styles.list}>
+            <Text accessibilityRole="alert" style={GlobalStyles.error}>{error}</Text>
+            <Pressable accessibilityRole="button" onPress={() => void complete()} style={GlobalStyles.submitButton}>
+              <Text style={GlobalStyles.submitLabel}>Try again</Text>
+            </Pressable>
+          </View>
+        )}
+        {isSaving && <Text style={styles.description}>Saving plant growth...</Text>}
       </ScrollView>
 
       {/* Player stays at the bottom while a meditation is chosen */}
@@ -204,7 +222,7 @@ export default function MeditationScreen() {
             }}
             hitSlop={Spacing.sm}
             onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
-            onPress={seekFromBar}
+            onPress={isSaving || error ? undefined : seekFromBar}
             style={styles.progressTrack}
           >
             <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
@@ -218,7 +236,7 @@ export default function MeditationScreen() {
             <Pressable
               accessibilityLabel={`Back ${SKIP_SECONDS} seconds`}
               accessibilityRole="button"
-              disabled={isLoading}
+              disabled={isLoading || isSaving || !!error}
               hitSlop={Spacing.sm}
               onPress={() => skip(-SKIP_SECONDS)}
               style={({ pressed }) => (pressed || isLoading) && styles.pressed}
@@ -232,7 +250,7 @@ export default function MeditationScreen() {
             <Pressable
               accessibilityLabel={status.playing ? 'Pause' : 'Play'}
               accessibilityRole="button"
-              disabled={isLoading}
+              disabled={isLoading || isSaving || !!error}
               onPress={togglePlayback}
               style={({ pressed }) => [
                 styles.playButton,
@@ -248,7 +266,7 @@ export default function MeditationScreen() {
             <Pressable
               accessibilityLabel={`Forward ${SKIP_SECONDS} seconds`}
               accessibilityRole="button"
-              disabled={isLoading}
+              disabled={isLoading || isSaving || !!error}
               hitSlop={Spacing.sm}
               onPress={() => skip(SKIP_SECONDS)}
               style={({ pressed }) => (pressed || isLoading) && styles.pressed}

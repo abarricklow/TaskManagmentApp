@@ -1,40 +1,62 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, FontSizes, Spacing } from '../styles/theme';
+import { useSQLiteContext } from 'expo-sqlite';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Colors, FontSizes, GlobalStyles, IconSizes, Spacing } from '../styles/theme';
+import GrowthSuccess from '../components/GrowthSuccess';
+import { awardActivityGrowth, type GrowthResult } from '../db/plant-growth';
 
-type GratitudeStage = 'welcome' | 'entry' | 'done';
+type GratitudeStage = 'welcome' | 'entry';
 
 const ENTRY_COUNT = 3;
-const COMPLETION_PAUSE_MS = 2000;
 
 export default function GratitudeScreen() {
+  const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const [stage, setStage] = useState<GratitudeStage>('welcome');
   const [entryIndex, setEntryIndex] = useState(0);
   const [entry, setEntry] = useState('');
   const [entries, setEntries] = useState<string[]>([]);
+  const [successGrowth, setSuccessGrowth] = useState<GrowthResult | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const savingRef = useRef(false);
 
-  useEffect(() => {
-    if (stage !== 'done') {
+  function exitGratitude() {
+    if (savingRef.current) return;
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)/wellness');
+    }
+  }
+
+  async function goToNextEntry() {
+    if (!entry.trim() || savingRef.current) return;
+    if (entryIndex + 1 !== ENTRY_COUNT) {
+      setEntries([...entries, entry.trim()]);
+      setEntry('');
+      setEntryIndex((current) => current + 1);
       return;
     }
 
-    const timeout = setTimeout(() => router.replace('/(tabs)'), COMPLETION_PAUSE_MS);
-    return () => clearTimeout(timeout);
-  }, [stage]);
-
-  function goToNextEntry() {
-    const nextEntries = [...entries, entry.trim()];
-    setEntries(nextEntries);
-    setEntry('');
-
-    if (entryIndex + 1 === ENTRY_COUNT) {
-      setStage('done');
-      return;
+    savingRef.current = true;
+    setIsSaving(true);
+    setError(null);
+    try {
+      setSuccessGrowth(await awardActivityGrowth(db));
+    } catch (saveError) {
+      console.error('Unable to save gratitude growth:', saveError);
+      setError('Your plant growth could not be saved. Please try again.');
+      savingRef.current = false;
+      setIsSaving(false);
     }
-    setEntryIndex((current) => current + 1);
+  }
+
+  if (successGrowth !== null) {
+    return <GrowthSuccess growth={successGrowth} onDone={() => router.replace('/(tabs)')} />;
   }
 
   return (
@@ -43,15 +65,21 @@ export default function GratitudeScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <Stack.Screen options={{ headerShown: false }} />
-      <Text style={styles.title}>Grow Gratitude</Text>
+      <View style={styles.header}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          accessibilityHint="Leave without completing the exercise"
+          disabled={isSaving}
+          onPress={exitGratitude}
+          style={({ pressed }) => [styles.exitButton, (pressed || isSaving) && styles.pressed]}
+        >
+          <MaterialCommunityIcons name="arrow-left" size={IconSizes.medium} color={Colors.primary} />
+        </Pressable>
+        <Text style={styles.title}>Grow Gratitude</Text>
+      </View>
 
-      {stage === 'done' ? (
-        <View style={styles.doneContent}>
-          <PlantPlaceholder />
-          <Text accessibilityRole="header" style={styles.doneTitle}>Done!</Text>
-        </View>
-      ) : (
-        <>
+      <>
           <PlantPlaceholder />
           {stage === 'welcome' ? (
             <View style={styles.welcomeContent}>
@@ -67,6 +95,7 @@ export default function GratitudeScreen() {
               <Text style={styles.prompt}>What&apos;s one thing you&apos;re grateful for?</Text>
               <TextInput
                 accessibilityLabel={`Gratitude entry ${entryIndex + 1}`}
+                editable={!isSaving}
                 multiline
                 onChangeText={setEntry}
                 placeholder="Write your thought here..."
@@ -78,15 +107,11 @@ export default function GratitudeScreen() {
               <Text style={styles.progress}>
                 {entryIndex + 1} out of {ENTRY_COUNT}
               </Text>
-              <ActionButton
-                disabled={!entry.trim()}
-                label="Next"
-                onPress={goToNextEntry}
-              />
+              {error && <Text accessibilityRole="alert" style={GlobalStyles.error}>{error}</Text>}
+              <ActionButton disabled={!entry.trim() || isSaving} label={isSaving ? 'Saving...' : 'Next'} onPress={() => void goToNextEntry()} />
             </View>
           )}
-        </>
-      )}
+      </>
     </ScrollView>
   );
 }
@@ -133,11 +158,24 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     padding: Spacing.md,
   },
+  header: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+  },
   title: {
     color: Colors.text,
     fontSize: FontSizes.heading,
     fontWeight: 'bold',
-    marginTop: Spacing.md,
+    flexShrink: 1,
+  },
+  exitButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    minWidth: 44,
+    padding: Spacing.sm,
   },
   plantPlaceholder: {
     alignItems: 'center',
@@ -213,16 +251,5 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.7,
-  },
-  doneContent: {
-    alignItems: 'center',
-    flex: 1,
-    gap: Spacing.lg,
-    justifyContent: 'center',
-  },
-  doneTitle: {
-    color: Colors.primary,
-    fontSize: FontSizes.heading,
-    fontWeight: 'bold',
   },
 });
