@@ -4,7 +4,9 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { useSQLiteContext } from 'expo-sqlite';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { BorderWidths, Colors, FontSizes, FontWeights, GlobalStyles, IconSizes, Radius, Spacing, } from '../../styles/theme';
-import { SubtaskList, useSubtasks } from '../../components/SubtaskList';
+import { SubtaskList, useSubtasks, setTaskCompletedWithGrowth } from '../../components/SubtaskList';
+import GrowthSuccess from '../../components/GrowthSuccess';
+import type { GrowthResult } from '../../db/plant-growth';
 
 type Task = {
   id: number;
@@ -26,6 +28,7 @@ export default function CategoryDetailScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);  
   const [completingTaskIds, setCompletingTaskIds] = useState<number[]>([]);
+  const [successGrowth, setSuccessGrowth] = useState<GrowthResult | null>(null);
   const { subtasksByTask, loadSubtasks, toggleSubtask, subtaskError } = useSubtasks();
 
   // Delete category modal state
@@ -77,12 +80,9 @@ export default function CategoryDetailScreen() {
     setCompletingTaskIds((current) => [...current, taskId]);
     setError(null);
     try {
-      await db.runAsync(
-        'UPDATE Tasks SET completed = ? WHERE id = ?',
-        isFinished ? 0 : 1,
-        taskId
-      );
+      const growth = await setTaskCompletedWithGrowth(db, taskId, !isFinished);
       setTasks((current) => current.filter((task) => task.id !== taskId));
+      if (!isFinished) setSuccessGrowth(growth);
     } catch (completionError) {
       console.error('Unable to complete task:', completionError);
       setError(
@@ -180,11 +180,16 @@ export default function CategoryDetailScreen() {
     }
   }
 
+  if (successGrowth !== null) {
+    return <GrowthSuccess growth={successGrowth} onDone={() => setSuccessGrowth(null)} />;
+  }
+
   return (
     <>
       <Stack.Screen
         options={{
           title: categoryName,
+          headerShown: true,
           headerBackTitle: 'Categories',
           headerStyle: { backgroundColor: Colors.background },
           // Finished can't be deleted, and tasks can't be added straight to it

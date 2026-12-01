@@ -47,6 +47,9 @@
     "tsx": "^4.23.15",
     "typescript": "~6.0.3"
   },
+  "engines": {
+    "node": "^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0"
+  },
   "scripts": {
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
