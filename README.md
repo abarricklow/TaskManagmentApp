@@ -37,11 +37,11 @@ When completing tasks the user grows a plant, and afere a certain amount accompl
 ## Wellness Page
 To aid in users motivation, we created a wellness page where they can destress and focus on what is important to them.
 
-<img src="/demoPhotos/rootedwellness.jpg" alt="Wellness Page" width="400">
+<img src="/demoPhotos/rootedwellness.jpg" alt="Wellness Page" width="300">
 
 Wellness pages include white noise, journaling, meditation, and an space to grow your gratitude.
 
-<img src="/demoPhotos/rootedwhitenoise.jpg" alt="White Noise Page" width="20%"><img src="/demoPhotos/rootedjournal1.jpg" alt="Journal Page" width="20%"><img src="/demoPhotos/rootedmeditation.jpg" alt="Meditation Page" width="20%"><img src="/demoPhotos/rootedgratitude.jpg" alt="Gratitude Page" width="20%">
+<img src="/demoPhotos/rootedwhitenoise.jpg" alt="White Noise Page" width="25%"><img src="/demoPhotos/rootedjournal1.jpg" alt="Journal Page" width="25%"><img src="/demoPhotos/rootedmeditation.jpg" alt="Meditation Page" width="25%"><img src="/demoPhotos/rootedgratitude.jpg" alt="Gratitude Page" width="25%">
 
 
 # Work Distrubution
