@@ -22,7 +22,7 @@ Here users can create categories to organize their tasks.
 
 Users can manually enter tasks that they need to complete.
 
-<img src="/demoPhotos/rootededit.jpg" alt="Task Page" width="400">
+<img src="/demoPhotos/rootededit.jpg" alt="Task Page" width="300">
 
 ### AI Brain Dump Feature
 We created a local AI model to suggest tasks to user based on a simple prompt from the user.
