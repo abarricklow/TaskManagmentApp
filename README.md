@@ -12,19 +12,24 @@ We wanted to create a product with the end user in mind through every step. Star
 Users complete tasks to grow their plant and add them to their plant shelf. The home page gives users a quick look at their tasks and a view of the current plant they growing.
 
 ## Category Page
+Here users can create categories to organize their tasks.
 <img src="/demoPhotos/rootedcategory.jpg" alt="Category Page" width="400">
 
 ## Adding A Task Page
 ### Quick Add
+Users can manually enter tasks that they need to complete.
 <img src="/demoPhotos/rootededit.jpg" alt="Task Page" width="400">
 
 ### AI Brain Dump Feature
+We created a local AI model to suggest tasks to user based on a simple prompt from the user.
 <img src="/demoPhotos/rootedselect.jpg" alt="AI Feature Page" width="400">
 
 ## Plant Shelf
+When completing tasks the user grows a plant, and afere a certain amount accomplished their fully grown plant is added to their shelf. Creating a garden of success.
 <img src="/demoPhotos/rootedplants.PNG" alt="Plant Shelf Page" width="400">
 
 ## Wellness Page
+To aid in users motivation, we created a wellness page where they can destress and focus on what is important to them.
 <img src="/demoPhotos/rootedwellness.jpg" alt="Wellness Page" width="400">
 
 ### White Noise
@@ -44,7 +49,23 @@ Users complete tasks to grow their plant and add them to their plant shelf. The 
 
 
 # Work Distrubution
+### Sarah Steiner
+- AI model to break down tasks
+- Task creation/editing
+- Gratitude Page
+- Wellness Page
 
+### Flora Saenz
+- Graphic design of all plants
+- Plant Growing Feature
+- Plant Shelf Page
+- Meditation Page
+
+### Allison Barricklow
+- Home Page
+- Prioity Task Feature
+- Category Page
+- White Noise Page
 
 # Instructions Enviornment
 
