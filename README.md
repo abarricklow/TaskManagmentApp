@@ -40,7 +40,7 @@ Users complete tasks to grow their plant and add them to their plant shelf. The 
 <img src="/demoPhotos/rootedgratitude.jpg" alt="Gratitude Page" width="400">
 
 
-<img src="/demoPhotos/rootedwhitenoise.jpg" alt="White Noise Page" width="25%"><img src="/demoPhotos/rootedJournal.jpg" alt="Journaling Page" width="25%"><img src="/demoPhotos/rootedmeditation.jpg" alt="Meditation Page" width="25%"><img src="/demoPhotos/rootedgratitude.jpg" alt="Gratitude Page" width="25%">
+<img src="/demoPhotos/rootedwhitenoise.jpg" alt="White Noise Page" width="20%"><img src="/demoPhotos/rootedJournal.jpg" alt="Journaling Page" width="20%"><img src="/demoPhotos/rootedmeditation.jpg" alt="Meditation Page" width="20%"><img src="/demoPhotos/rootedgratitude.jpg" alt="Gratitude Page" width="20%">
 
 
 # Work Distrubution
