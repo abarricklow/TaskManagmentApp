@@ -44,8 +44,15 @@ Wellness pages include white noise, journaling, meditation, and an space to grow
 <img src="/demoPhotos/rootedwhitenoise.jpg" alt="White Noise Page" width="25%"><img src="/demoPhotos/rootedjournal1.jpg" alt="Journal Page" width="25%"><img src="/demoPhotos/rootedmeditation.jpg" alt="Meditation Page" width="25%"><img src="/demoPhotos/rootedgratitude.jpg" alt="Gratitude Page" width="25%">
 
 
+
+# Demo
+
+
+https://github.com/user-attachments/assets/1c49c310-1055-4986-a9cf-972a5fcbcc23
+
+
 # Work Distrubution
-### Sarah Steiner
+### Sarah Thomas
 - AI model to break down tasks
 - Task creation/editing
 - Gratitude Page
