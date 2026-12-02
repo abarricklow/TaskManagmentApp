@@ -16,18 +16,28 @@ Users complete tasks to grow their plant and add them to their plant shelf. The 
 
 ## Adding A Task Page
 ### Quick Add
-![Rooted Home Page](/demoPhotos/rootedcategory.jpg)
+<img src="/demoPhotos/rootededit.jpg" alt="Task Page" width="400">
 
 ### AI Brain Dump Feature
-![Rooted Home Page](/demoPhotos/rootedcategory.jpg)
+<img src="/demoPhotos/rootedselect.jpg" alt="Category Page" width="400">
 
 ## Plant Shelf
-![Rooted Home Page](/demoPhotos/rootedcategory.jpg)
-
+<img src="/demoPhotos/rootedplants.jpg" alt="Category Page" width="400">
 
 ## Wellness Page
-![Rooted Home Page](/demoPhotos/rootedcategory.jpg)
+<img src="/demoPhotos/rootedwellness.jpg" alt="Category Page" width="400">
 
+### White Noise
+<img src="/demoPhotos/rootedwhitenoise.jpg" alt="Task Page" width="400">
+
+### Journaling
+<img src="/demoPhotos/rootedJounrnal.jpg" alt="Category Page" width="400">
+
+### Meditation
+<img src="/demoPhotos/rootedmeditation.jpg" alt="Task Page" width="400">
+
+### Gratitude
+<img src="/demoPhotos/rootedgratitude.jpg" alt="Category Page" width="400">
 
 
 # Work Distrubution
