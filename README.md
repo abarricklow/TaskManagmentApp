@@ -1,11 +1,17 @@
-# Rooted Task Management App
-Designed for neurodivergent folks, Rooted helps users manage daily tasks while reducing cognitive load. The app provides cute in-app incentives stylized as a virtual plant collection.
 ![Rooted Logo](/demoPhotos/Rooted_Cover.png)
 
+# Rooted - Task Management App
+Designed for neurodivergent people, Rooted helps users manage daily tasks while reducing cognitive load. The app provides cute in-app incentives stylized as a virtual plant collection.
 
-# Instructions for Grader
+# Motivation
+We wanted to create a product with the end user in mind through every step. Starting with an app idea, we scrapped app stores for reviews of similar apps, taking note of all the stengths and shortcomings. We then designed several versions of how users could interact with the platform through wireframes, and sent out surveys to potential users to pick their preffered design. Building out the app was the best part, getting to see all of our decisions come to life in a mobile app. Towards the end of the building phase we created another survey, this time letting the participants explore the app while we observe and ask questions about the usability. Taking their feedback we have created the final version of Rooted.
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).To create this app, I followed the tutorial here: https://docs.expo.dev/tutorial/create-your-first-app/. In this README, I will describe the commands for installing packages and running the app as a website locally. These instructions are for Mac OSX. I used Visual Studio Code. 
+# Main Features
+## Priority Tasks
+
+# Instructions Enviornment
+
+This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).To create this app, we followed the tutorial here: https://docs.expo.dev/tutorial/create-your-first-app/. This README will describe the commands for installing packages and running the app as a website locally. These instructions are for Mac OSX. I used Visual Studio Code. 
 
 ## Running Instructions
 Open a terminal in the app root directory. Run the commands below. 
