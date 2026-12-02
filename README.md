@@ -1,5 +1,6 @@
 # Rooted Task Management App
 Designed for neurodivergent folks, Rooted helps users manage daily tasks while reducing cognitive load. The app provides cute in-app incentives stylized as a virtual plant collection.
+![Rooted Logo](/demoPhotos/Rooted_Cover.png)
 
 
 # Instructions for Grader
