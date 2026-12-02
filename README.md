@@ -8,6 +8,30 @@ We wanted to create a product with the end user in mind through every step. Star
 
 # Main Features
 ## Priority Tasks
+![Rooted Home Page](/demoPhotos/rootedHome.jpg)
+Users complete tasks to grow their plant and add them to their plant shelf. The home page gives users a quick look at their tasks and a view of the current plant they growing.
+
+## Category Page
+![Rooted Home Page](/demoPhotos/rootedcategory.jpg)
+
+## Adding A Task Page
+### Quick Add
+![Rooted Home Page](/demoPhotos/rootedcategory.jpg)
+
+### AI Brain Dump Feature
+![Rooted Home Page](/demoPhotos/rootedcategory.jpg)
+
+## Plant Shelf
+![Rooted Home Page](/demoPhotos/rootedcategory.jpg)
+
+
+## Wellness Page
+![Rooted Home Page](/demoPhotos/rootedcategory.jpg)
+
+
+
+# Work Distrubution
+
 
 # Instructions Enviornment
 
