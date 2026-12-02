@@ -39,18 +39,7 @@ To aid in users motivation, we created a wellness page where they can destress a
 
 <img src="/demoPhotos/rootedwellness.jpg" alt="Wellness Page" width="400">
 
-### White Noise
-<img src="/demoPhotos/rootedwhitenoise.jpg" alt="White Noise Page" width="400">
-
-### Journaling
-<img src="/demoPhotos/rootedJounrnal.jpg" alt="Journaling Page" width="400">
-
-### Meditation
-<img src="/demoPhotos/rootedmeditation.jpg" alt="Meditation Page" width="400">
-
-### Gratitude
-<img src="/demoPhotos/rootedgratitude.jpg" alt="Gratitude Page" width="400">
-
+Wellness pages include white noise, journaling, meditation, and an space to grow your gratitude.
 
 <img src="/demoPhotos/rootedwhitenoise.jpg" alt="White Noise Page" width="20%"><img src="/demoPhotos/rootedJournal.jpg" alt="Journal Page" width="20%"><img src="/demoPhotos/rootedmeditation.jpg" alt="Meditation Page" width="20%"><img src="/demoPhotos/rootedgratitude.jpg" alt="Gratitude Page" width="20%">
 
