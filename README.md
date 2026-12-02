@@ -19,25 +19,31 @@ Users complete tasks to grow their plant and add them to their plant shelf. The 
 <img src="/demoPhotos/rootededit.jpg" alt="Task Page" width="400">
 
 ### AI Brain Dump Feature
-<img src="/demoPhotos/rootedselect.jpg" alt="Category Page" width="400">
+<img src="/demoPhotos/rootedselect.jpg" alt="AI Feature Page" width="400">
 
 ## Plant Shelf
-<img src="/demoPhotos/rootedplants.jpg" alt="Category Page" width="400">
+<img src="/demoPhotos/rootedplants.PNG" alt="Plant Shelf Page" width="400">
 
 ## Wellness Page
-<img src="/demoPhotos/rootedwellness.jpg" alt="Category Page" width="400">
+<img src="/demoPhotos/rootedwellness.jpg" alt="Wellness Page" width="400">
 
 ### White Noise
-<img src="/demoPhotos/rootedwhitenoise.jpg" alt="Task Page" width="400">
+<img src="/demoPhotos/rootedwhitenoise.jpg" alt="White Noise Page" width="400">
 
 ### Journaling
-<img src="/demoPhotos/rootedJounrnal.jpg" alt="Category Page" width="400">
+<img src="/demoPhotos/rootedJounrnal.jpg" alt="Journaling Page" width="400">
 
 ### Meditation
-<img src="/demoPhotos/rootedmeditation.jpg" alt="Task Page" width="400">
+<img src="/demoPhotos/rootedmeditation.jpg" alt="Meditation Page" width="400">
 
 ### Gratitude
-<img src="/demoPhotos/rootedgratitude.jpg" alt="Category Page" width="400">
+<img src="/demoPhotos/rootedgratitude.jpg" alt="Gratitude Page" width="400">
+
+
+<img src="/demoPhotos/rootedwhitenoise.jpg" alt="White Noise Page" width="25%">
+<img src="/demoPhotos/rootedJounrnal.jpg" alt="Journaling Page" width="25%">
+<img src="/demoPhotos/rootedmeditation.jpg" alt="Meditation Page" width="25%">
+<img src="/demoPhotos/rootedgratitude.jpg" alt="Gratitude Page" width="25%">
 
 
 # Work Distrubution
