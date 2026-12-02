@@ -10,7 +10,7 @@ We wanted to create a product with the end user in mind through every step. Star
 ## Priority Tasks
 Users complete tasks to grow their plant and add them to their plant shelf. The home page gives users a quick look at their tasks and a view of the current plant they growing.
 
-<img src="/demoPhotos/rootedHome.jpg" alt="Home Page" width="400">
+<img src="/demoPhotos/rootedHome1.jpg" alt="Home Page" width="400">
 
 ## Category Page
 Here users can create categories to organize their tasks.
@@ -41,7 +41,7 @@ To aid in users motivation, we created a wellness page where they can destress a
 
 Wellness pages include white noise, journaling, meditation, and an space to grow your gratitude.
 
-<img src="/demoPhotos/rootedwhitenoise.jpg" alt="White Noise Page" width="20%"><img src="/demoPhotos/rootedJournal.jpg" alt="Journal Page" width="20%"><img src="/demoPhotos/rootedmeditation.jpg" alt="Meditation Page" width="20%"><img src="/demoPhotos/rootedgratitude.jpg" alt="Gratitude Page" width="20%">
+<img src="/demoPhotos/rootedwhitenoise.jpg" alt="White Noise Page" width="20%"><img src="/demoPhotos/rootedjournal1.jpg" alt="Journal Page" width="20%"><img src="/demoPhotos/rootedmeditation.jpg" alt="Meditation Page" width="20%"><img src="/demoPhotos/rootedgratitude.jpg" alt="Gratitude Page" width="20%">
 
 
 # Work Distrubution
