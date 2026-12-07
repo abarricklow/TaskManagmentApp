@@ -4,6 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Colors, FontSizes, Spacing } from '../styles/theme';
+import { applyPlantGrowth, type GrowthResult } from '../db/plant-growth';
+import { recordTaskCompletion } from '../db/task-completion';
 
 export type Subtask = {
   id: number;
@@ -60,66 +62,7 @@ async function updateTaskGrowth(
     newPoints
   );
 
-  // Find plants already collected
-  const collectedPlants = await db.getAllAsync<{
-    plant_name: string;
-  }>(
-    "SELECT plant_name FROM Plants WHERE plant_name GLOB 'plant[0-9]*'"
-  );
-
-  const collectedNumbers = new Set(
-    collectedPlants
-      .map((plant) => {
-        const match = plant.plant_name.match(/^plant(\d+)$/);
-        return match ? Number(match[1]) : null;
-      })
-      .filter((number): number is number =>
-        number !== null && number >= 1 && number <= 17
-      )
-  );
-
-  // Find the number of consecutively collected plants
-  let completedCount = 0;
-
-  while (collectedNumbers.has(completedCount + 1)) {
-    completedCount++;
-  }
-
-  const minimumPoints = completedCount * 12;
-
-  // Update growth without removing already collected plants
-  await db.runAsync(
-    `UPDATE PlantProgress
-     SET total_points = MIN(204, MAX(?, total_points + ?))
-     WHERE id = 1`,
-    minimumPoints,
-    difference
-  );
-
-  const progress = await db.getFirstAsync<{
-    total_points: number;
-  }>(
-    'SELECT total_points FROM PlantProgress WHERE id = 1'
-  );
-
-  const totalPoints = progress?.total_points ?? 0;
-
-  // Automatically collect every plant whose milestone is reached
-  while (
-    completedCount < 17 &&
-    totalPoints >= (completedCount + 1) * 12
-  ) {
-    const nextPlant = completedCount + 1;
-
-    await db.runAsync(
-      `INSERT INTO Plants (plant_name, description, percent_grown)
-       VALUES (?, ?, 100)`,
-      `plant${nextPlant}`,
-      'Collected plant'
-    );
-
-    completedCount++;
-  }
+  return applyPlantGrowth(db, difference);
 }
 
 // Call this whenever a parent task is completed or uncompleted.
@@ -129,15 +72,14 @@ export async function setTaskCompletedWithGrowth(
   taskId: number,
   completed: boolean
 ) {
+  let result: GrowthResult | undefined;
   await db.withTransactionAsync(async () => {
-    await db.runAsync(
-      'UPDATE Tasks SET completed = ? WHERE id = ?',
-      completed ? 1 : 0,
-      taskId
-    );
+    await recordTaskCompletion(db, taskId, completed);
 
-    await updateTaskGrowth(db, taskId);
+    result = await updateTaskGrowth(db, taskId);
   });
+  if (result === undefined) throw new Error('Task or plant progress is missing.');
+  return result;
 }
 
 // Loads the subtasks for the tasks on screen.

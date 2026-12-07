@@ -1,5 +1,5 @@
 
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
@@ -47,8 +47,22 @@ export default function JournalingScreen() {
         options={{ title: 'Journaling', headerBackTitle: 'Wellness' }}
       />
 
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.heading}>Your journal</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/journaling/past-entries')}
+          style={({ pressed }) => [styles.categoryCard, pressed && styles.pressed]}
+        >
+          <View style={styles.categoryIcon}>
+            <MaterialCommunityIcons name="book-open-page-variant-outline" color={Colors.primary} size={IconSizes.medium} />
+          </View>
+          <View style={styles.categoryText}>
+            <Text style={styles.categoryTitle}>Past entries</Text>
+            <Text style={styles.categoryDescription}>Read your saved journal entries</Text>
+          </View>
+          <MaterialCommunityIcons name="chevron-right" color={Colors.textSecondary} size={IconSizes.large} />
+        </Pressable>
         <Text style={styles.description}>
           What would you like to write about?
         </Text>
@@ -93,7 +107,7 @@ export default function JournalingScreen() {
             </Pressable>
           ))}
         </View>
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -104,7 +118,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     gap: Spacing.md,
     padding: Spacing.md,
   },

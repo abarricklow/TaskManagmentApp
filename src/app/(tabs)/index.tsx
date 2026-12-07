@@ -1,11 +1,13 @@
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
 import {
   ActivityIndicator,
   Image,
   Pressable,
   RefreshControl,
   ScrollView,
+  Platform,
   StyleSheet,
   Text,
   View,
@@ -14,6 +16,10 @@ import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Colors, FontSizes, IconSizes, Spacing } from '../../styles/theme';
+import { currentPlantProgress } from '../../db/plant-growth';
+import { getRecentCompletedTasks, type CompletedTask } from '../../db/task-completion';
+import { useTaskFilter } from '../../components/TaskFilterContext';
+import { CompletedTaskCard, type DragScrollMetrics } from '../../components/CompletedTaskCard';
 import {
   SubtaskList,
   useSubtasks,
@@ -55,15 +61,33 @@ type Task = {
   categoryId: number | null;
   categoryName: string | null;
   dueDate: string | null;
+  priority: number;
 };
 
 export default function Index() {
   const db = useSQLiteContext();
 
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [completedTasks, setCompletedTasks] = useState<CompletedTask[]>([]);
+  const [isCompletedExpanded, setIsCompletedExpanded] = useState(false);
+  const [isLoadingCompleted, setIsLoadingCompleted] = useState(true);
+  const [completedError, setCompletedError] = useState<string | null>(null);
+  const completedRequestRef = useRef(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [completingTaskIds, setCompletingTaskIds] = useState<number[]>([]);
+  const [restoringTaskIds, setRestoringTaskIds] = useState<number[]>([]);
+  const restoringTaskRef = useRef(new Set<number>());
+  const [draggingTaskId, setDraggingTaskId] = useState<number | null>(null);
+  const [isTouchingCompletedTask, setIsTouchingCompletedTask] = useState(false);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const openTasksRef = useRef<ComponentRef<typeof View>>(null);
+  const scrollMetrics = useRef<DragScrollMetrics>({
+    offset: 0, viewportTop: 0, viewportHeight: 0, contentHeight: 0,
+  });
+  const [updatingPriorityIds, setUpdatingPriorityIds] = useState<number[]>([]);
+  const updatingPriorityRef = useRef(new Set<number>());
+  const { taskFilter, setTaskFilter, collapsedCategoryIds, toggleCategory, expandCategory } = useTaskFilter();
   const [totalGrowthPoints, setTotalGrowthPoints] = useState(0);
 
   const {
@@ -88,7 +112,24 @@ export default function Index() {
     }
   }, [db]);
 
-  // Load priority tasks
+  const loadCompletedTasks = useCallback(async () => {
+    const request = ++completedRequestRef.current;
+    setIsLoadingCompleted(true);
+    setCompletedError(null);
+    try {
+      const saved = await getRecentCompletedTasks(db);
+      if (request === completedRequestRef.current) setCompletedTasks(saved);
+    } catch (loadError) {
+      console.error('Unable to load completed tasks:', loadError);
+      if (request === completedRequestRef.current) {
+        setCompletedError('Completed tasks could not be loaded. Pull down to try again.');
+      }
+    } finally {
+      if (request === completedRequestRef.current) setIsLoadingCompleted(false);
+    }
+  }, [db]);
+
+  // Load open tasks for both views.
   const loadTasks = useCallback(async () => {
     setIsLoading(true);
     setError(null);
@@ -98,10 +139,11 @@ export default function Index() {
         `SELECT Tasks.id, Tasks.name,
           Tasks.category_id AS categoryId,
           Category.name AS categoryName,
-          Tasks.due_date AS dueDate
+          Tasks.due_date AS dueDate,
+          Tasks.priority
         FROM Tasks
         LEFT JOIN Category ON Category.id = Tasks.category_id
-        WHERE Tasks.completed = 0 AND Tasks.priority = 1
+        WHERE Tasks.completed = 0
         ORDER BY Category.id IS NULL, Category.id,
           Tasks.due_date IS NULL, Tasks.due_date, Tasks.id DESC`
       );
@@ -131,6 +173,7 @@ export default function Index() {
       setTasks((current) =>
         current.filter((task) => task.id !== taskId)
       );
+      void loadCompletedTasks();
     } catch (completionError) {
       console.error('Unable to complete task:', completionError);
       setError('The task could not be marked complete. Please try again.');
@@ -141,22 +184,74 @@ export default function Index() {
     }
   }
 
-  // Remove a task from priority without deleting it
-  async function removePriority(taskId: number) {
+  async function restoreTask(task: CompletedTask) {
+    if (restoringTaskRef.current.has(task.id)) return;
+    restoringTaskRef.current.add(task.id);
+    setRestoringTaskIds((current) => [...current, task.id]);
+    setCompletedError(null);
+    try {
+      await setTaskCompletedWithGrowth(db, task.id, false);
+      expandCategory(task.categoryId);
+      if (!task.priority) setTaskFilter('all');
+      await Promise.all([loadTasks(), loadCompletedTasks()]);
+    } catch (restoreError) {
+      console.error('Unable to restore task:', restoreError);
+      setCompletedError('The task could not be restored. Please try again.');
+    } finally {
+      restoringTaskRef.current.delete(task.id);
+      setRestoringTaskIds((current) => current.filter((id) => id !== task.id));
+    }
+  }
+
+  function dropCompletedTask(task: CompletedTask, x: number, y: number) {
+    const target = openTasksRef.current;
+    if (!target) {
+      setDraggingTaskId(null);
+      return;
+    }
+    target.measureInWindow((left, top, width, height) => {
+      setDraggingTaskId(null);
+      const { viewportTop, viewportHeight } = scrollMetrics.current;
+      if (
+        x >= left && x <= left + width &&
+        y >= top && y <= top + height &&
+        y >= viewportTop && y <= viewportTop + viewportHeight
+      ) {
+        void restoreTask(task);
+      }
+    });
+  }
+
+  function setTaskGestureActive(active: boolean) {
+    if (Platform.OS !== 'web') {
+      scrollRef.current?.setNativeProps({ scrollEnabled: !active });
+    }
+    setIsTouchingCompletedTask(active);
+  }
+
+  async function togglePriority(task: Task) {
+    if (updatingPriorityRef.current.has(task.id)) return;
+    updatingPriorityRef.current.add(task.id);
+    setUpdatingPriorityIds((current) => [...current, task.id]);
     setError(null);
 
     try {
+      const priority = task.priority ? 0 : 1;
       await db.runAsync(
-        'UPDATE Tasks SET priority = 0 WHERE id = ?',
-        taskId
+        'UPDATE Tasks SET priority = ? WHERE id = ?',
+        priority,
+        task.id
       );
 
       setTasks((current) =>
-        current.filter((task) => task.id !== taskId)
+        current.map((item) => item.id === task.id ? { ...item, priority } : item)
       );
     } catch (priorityError) {
       console.error('Unable to update task priority:', priorityError);
       setError('The priority could not be changed. Please try again.');
+    } finally {
+      updatingPriorityRef.current.delete(task.id);
+      setUpdatingPriorityIds((current) => current.filter((id) => id !== task.id));
     }
   }
 
@@ -164,21 +259,13 @@ export default function Index() {
   useFocusEffect(
     useCallback(() => {
       void loadTasks();
-    }, [loadTasks])
+      void loadCompletedTasks();
+    }, [loadTasks, loadCompletedTasks])
   );
 
   // Plant growth calculations
-  const completedPlantCount = Math.min(
-    Math.floor(totalGrowthPoints / 12),
-    17
-  );
-
-  const currentPlantNumber = Math.min(
-    completedPlantCount + 1,
-    17
-  );
-
-  const currentPlantPoints = totalGrowthPoints % 12;
+  const { number: currentPlantNumber, points: currentPlantPoints } =
+    currentPlantProgress(totalGrowthPoints);
 
   const plantImage =
     currentPlantPoints < 4
@@ -188,14 +275,31 @@ export default function Index() {
         : growingplant;
 
   const growthPercentage = (currentPlantPoints / 12) * 100;
+  const visibleTasks = taskFilter === 'priority'
+    ? tasks.filter((task) => task.priority === 1)
+    : tasks;
+  const isPriorityView = taskFilter === 'priority';
 
   return (
     <ScrollView
+      ref={scrollRef}
+      scrollEnabled={!isTouchingCompletedTask}
+      canCancelContentTouches={!isTouchingCompletedTask}
+      disableScrollViewPanResponder={isTouchingCompletedTask}
       contentContainerStyle={styles.content}
+      onContentSizeChange={(_width, height) => { scrollMetrics.current.contentHeight = height; }}
+      onScroll={(event) => {
+        scrollMetrics.current.offset = event.nativeEvent.contentOffset.y;
+        scrollMetrics.current.viewportHeight = event.nativeEvent.layoutMeasurement.height;
+      }}
+      scrollEventThrottle={16}
       refreshControl={
         <RefreshControl
           refreshing={isLoading}
-          onRefresh={loadTasks}
+          onRefresh={() => {
+            void loadTasks();
+            void loadCompletedTasks();
+          }}
         />
       }
     >
@@ -235,134 +339,226 @@ export default function Index() {
         </Text>
       </View>
 
-      {/* Priority tasks */}
-      <Text style={styles.heading}>
-        Priority tasks
-      </Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Task view" style={styles.filterGroup}>
+        {([
+          { value: 'priority', label: 'Priority tasks' },
+          { value: 'all', label: 'All tasks' },
+        ] as const).map((filter) => (
+          <Pressable
+            key={filter.value}
+            accessibilityLabel={`Show ${filter.label.toLowerCase()}`}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: taskFilter === filter.value }}
+            onPress={() => setTaskFilter(filter.value)}
+            style={({ pressed }) => [
+              styles.filterButton,
+              taskFilter === filter.value && styles.filterButtonSelected,
+              pressed && styles.taskPressed,
+            ]}
+          >
+            <Text style={[styles.filterText, taskFilter === filter.value && styles.filterTextSelected]}>
+              {filter.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
 
-      <Text style={styles.description}>
-        {tasks.length === 1
-          ? '1 priority task'
-          : `${tasks.length} priority tasks`}
-      </Text>
-
-      {subtaskError && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {subtaskError}
+      <View ref={openTasksRef} collapsable={false} style={[styles.openTasks, draggingTaskId !== null && styles.dropTarget]}>
+        <Text accessibilityRole="header" style={styles.heading}>
+          {isPriorityView ? 'Priority tasks' : 'All tasks'}
         </Text>
-      )}
 
-      {isLoading && tasks.length === 0 ? (
-        <ActivityIndicator color={Colors.primary} />
-      ) : error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
+        <Text style={styles.description}>
+          {visibleTasks.length} {isPriorityView ? 'priority ' : ''}
+          {visibleTasks.length === 1 ? 'task' : 'tasks'}
         </Text>
-      ) : tasks.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>
-            No priority tasks
-          </Text>
 
-          <Text style={styles.description}>
-            Open a category and tap the ☆ next to a task to show it here.
+        {subtaskError && (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {subtaskError}
           </Text>
-        </View>
-      ) : (
-        <View style={styles.groupList}>
-          {groupByCategory(tasks).map((group) => (
-            <View
-              key={group.categoryId ?? 'none'}
-              style={styles.group}
-            >
-              <Text
-                accessibilityRole="header"
-                style={styles.groupTitle}
+        )}
+
+        {isLoading && tasks.length === 0 ? (
+          <ActivityIndicator color={Colors.primary} />
+        ) : error ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
+          </Text>
+        ) : visibleTasks.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>
+              {isPriorityView ? 'No priority tasks' : 'No open tasks'}
+            </Text>
+
+            <Text style={styles.description}>
+              {isPriorityView
+                ? 'Open a category and tap the ☆ next to a task to show it here.'
+                : 'Add a task to see it here.'}
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.groupList}>
+            {groupByCategory(visibleTasks).map((group) => (
+              <View
+                key={group.categoryId ?? 'none'}
+                style={styles.group}
               >
-                {group.name}
-              </Text>
+                <Pressable
+                  accessibilityLabel={group.name}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: !collapsedCategoryIds.includes(group.categoryId) }}
+                  aria-expanded={!collapsedCategoryIds.includes(group.categoryId)}
+                  onPress={() => toggleCategory(group.categoryId)}
+                  style={({ pressed }) => [styles.groupHeader, pressed && styles.taskPressed]}
+                >
+                  <Text accessibilityRole="header" style={styles.groupTitle}>{group.name}</Text>
+                  <MaterialCommunityIcons
+                    name={collapsedCategoryIds.includes(group.categoryId) ? 'chevron-down' : 'chevron-up'}
+                    size={IconSizes.medium}
+                    color={Colors.primary}
+                  />
+                </Pressable>
 
-              <View style={styles.taskList}>
-                {group.tasks.map((task) => (
-                  <View key={task.id} style={styles.taskCard}>
-                    <View style={styles.taskRow}>
-                      <Pressable
-                        accessibilityLabel={`Mark ${task.name} as complete`}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{
-                          checked: false,
-                          disabled: completingTaskIds.includes(task.id),
-                        }}
-                        disabled={completingTaskIds.includes(task.id)}
-                        onPress={() => void completeTask(task.id)}
-                        style={({ pressed }) => [
-                          styles.checkbox,
-                          pressed && styles.checkboxPressed,
-                          completingTaskIds.includes(task.id) &&
-                            styles.checkboxDisabled,
-                        ]}
-                      />
+                {!collapsedCategoryIds.includes(group.categoryId) && (
+                  <View style={styles.taskList}>
+                    {group.tasks.map((task) => (
+                      <View key={task.id} style={styles.taskCard}>
+                        <View style={styles.taskRow}>
+                          <Pressable
+                            accessibilityLabel={`Mark ${task.name} as complete`}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{
+                              checked: false,
+                              disabled: completingTaskIds.includes(task.id),
+                            }}
+                            disabled={completingTaskIds.includes(task.id)}
+                            onPress={() => void completeTask(task.id)}
+                            style={({ pressed }) => [
+                              styles.checkbox,
+                              pressed && styles.checkboxPressed,
+                              completingTaskIds.includes(task.id) &&
+                                styles.checkboxDisabled,
+                            ]}
+                          />
 
-                      <Pressable
-                        accessibilityHint="Opens the task so you can edit it"
-                        accessibilityLabel={`Edit ${task.name}`}
-                        accessibilityRole="button"
-                        onPress={() =>
-                          router.push({
-                            pathname: '/new-task',
-                            params: {
-                              taskId: String(task.id),
-                              backTitle: 'Home',
-                            },
-                          })
-                        }
-                        style={({ pressed }) => [
-                          styles.taskDetails,
-                          pressed && styles.taskPressed,
-                        ]}
-                      >
-                        <Text style={styles.taskName}>
-                          {task.name}
-                        </Text>
+                          <Pressable
+                            accessibilityHint="Opens the task so you can edit it"
+                            accessibilityLabel={`Edit ${task.name}`}
+                            accessibilityRole="button"
+                            onPress={() =>
+                              router.push({
+                                pathname: '/new-task',
+                                params: {
+                                  taskId: String(task.id),
+                                  backTitle: 'Home',
+                                },
+                              })
+                            }
+                            style={({ pressed }) => [
+                              styles.taskDetails,
+                              pressed && styles.taskPressed,
+                            ]}
+                          >
+                            <Text style={styles.taskName}>
+                              {task.name}
+                            </Text>
 
-                        {task.dueDate && (
-                          <Text style={styles.taskMetadata}>
-                            Due {formatDate(task.dueDate)}
-                          </Text>
-                        )}
-                      </Pressable>
+                            {task.dueDate && (
+                              <Text style={styles.taskMetadata}>
+                                Due {formatDate(task.dueDate)}
+                              </Text>
+                            )}
+                          </Pressable>
 
-                      <Pressable
-                        accessibilityLabel={`Remove ${task.name} from priority tasks`}
-                        accessibilityRole="button"
-                        hitSlop={Spacing.sm}
-                        onPress={() => void removePriority(task.id)}
-                        style={({ pressed }) =>
-                          pressed && styles.checkboxDisabled
-                        }
-                      >
-                        <MaterialCommunityIcons
-                          name="star"
-                          size={IconSizes.medium}
-                          color={Colors.primary}
+                          <Pressable
+                            accessibilityLabel={task.priority
+                              ? `Remove ${task.name} from priority tasks`
+                              : `Mark ${task.name} as a priority task`}
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: updatingPriorityIds.includes(task.id) }}
+                            disabled={updatingPriorityIds.includes(task.id)}
+                            hitSlop={Spacing.sm}
+                            onPress={() => void togglePriority(task)}
+                            style={({ pressed }) =>
+                              (pressed || updatingPriorityIds.includes(task.id)) && styles.checkboxDisabled
+                            }
+                          >
+                            <MaterialCommunityIcons
+                              name={task.priority ? 'star' : 'star-outline'}
+                              size={IconSizes.medium}
+                              color={Colors.primary}
+                            />
+                          </Pressable>
+                        </View>
+
+                        <SubtaskList
+                          onToggle={async (subtask) => {
+                            await toggleSubtask(subtask);
+                            await loadPlantProgress();
+                          }}
+                          subtasks={subtasksByTask[task.id] ?? []}
                         />
-                      </Pressable>
-                    </View>
-
-                    <SubtaskList
-                      onToggle={async (subtask) => {
-                        await toggleSubtask(subtask);
-                        await loadPlantProgress();
-                      }}
-                      subtasks={subtasksByTask[task.id] ?? []}
-                    />
+                      </View>
+                    ))}
                   </View>
-                ))}
+                )}
               </View>
-            </View>
-          ))}
-        </View>
-      )}
+            ))}
+          </View>
+        )}
+      </View>
+
+      <View style={[styles.completedSection, draggingTaskId !== null && styles.draggingSection]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: isCompletedExpanded }}
+          onPress={() => setIsCompletedExpanded((expanded) => !expanded)}
+          style={({ pressed }) => [styles.completedHeader, pressed && styles.taskPressed]}
+        >
+          <Text style={styles.completedHeading}>Completed tasks</Text>
+          <MaterialCommunityIcons
+            name={isCompletedExpanded ? 'chevron-up' : 'chevron-down'}
+            size={IconSizes.medium}
+            color={Colors.onPrimary}
+          />
+        </Pressable>
+        {isCompletedExpanded && (
+          isLoadingCompleted ? (
+            <ActivityIndicator color={Colors.primary} />
+          ) : (
+            <>
+              {completedError && <Text accessibilityRole="alert" style={styles.error}>{completedError}</Text>}
+              {completedTasks.length === 0 ? (
+                !completedError && <Text style={styles.description}>No completed tasks yet.</Text>
+              ) : (
+                <>
+                  <Text style={styles.description}>
+                    Drag a task to the open list, or use the restore button. Hold near the screen edge to scroll while dragging.
+                  </Text>
+                  <View style={styles.taskList}>
+                    {completedTasks.map((task) => (
+                      <CompletedTaskCard
+                        key={task.id}
+                        task={task}
+                        disabled={restoringTaskIds.includes(task.id)}
+                        scrollRef={scrollRef}
+                        scrollMetrics={scrollMetrics}
+                        onGestureStart={() => setTaskGestureActive(true)}
+                        onGestureEnd={() => setTaskGestureActive(false)}
+                        onDragStart={() => setDraggingTaskId(task.id)}
+                        onDragEnd={(x, y) => dropCompletedTask(task, x, y)}
+                        onDragCancel={() => setDraggingTaskId(null)}
+                        onRestore={() => void restoreTask(task)}
+                      />
+                    ))}
+                  </View>
+                </>
+              )}
+            </>
+          )
+        )}
+      </View>
     </ScrollView>
   );
 }
@@ -448,6 +644,63 @@ const styles = StyleSheet.create({
   },
 
   // Task headings
+  openTasks: {
+    borderColor: 'transparent',
+    borderRadius: 12,
+    borderWidth: 2,
+    gap: Spacing.md,
+    padding: Spacing.xs,
+  },
+  dropTarget: {
+    backgroundColor: Colors.surfaceTint,
+    borderColor: Colors.primary,
+  },
+  completedSection: {
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+  draggingSection: {
+    zIndex: 10,
+  },
+  completedHeader: {
+    alignItems: 'center',
+    backgroundColor: Colors.primary,
+    borderRadius: 8,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    minHeight: 44,
+    paddingHorizontal: Spacing.md,
+  },
+  completedHeading: {
+    color: Colors.onPrimary,
+    fontSize: FontSizes.subtitle,
+    fontWeight: 'bold',
+  },
+  filterGroup: {
+    backgroundColor: Colors.surface,
+    borderColor: Colors.border,
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: 'row',
+    padding: Spacing.xs,
+  },
+  filterButton: {
+    alignItems: 'center',
+    borderRadius: 5,
+    flex: 1,
+    padding: Spacing.sm,
+  },
+  filterButtonSelected: {
+    backgroundColor: Colors.primary,
+  },
+  filterText: {
+    color: Colors.text,
+    fontSize: FontSizes.body,
+    fontWeight: '600',
+  },
+  filterTextSelected: {
+    color: Colors.onPrimary,
+  },
   heading: {
     color: Colors.text,
     fontSize: FontSizes.heading,
@@ -465,6 +718,18 @@ const styles = StyleSheet.create({
 
   group: {
     gap: Spacing.sm,
+  },
+
+  groupHeader: {
+    alignItems: 'center',
+    backgroundColor: Colors.surfaceTint,
+    borderColor: Colors.border,
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    minHeight: 44,
+    paddingHorizontal: Spacing.md,
   },
 
   groupTitle: {
